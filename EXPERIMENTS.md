@@ -374,12 +374,245 @@ effect is still a result: say so and say why.
 ## Meeting 3 — Generation from training photos
 
 - **Question:** How close to the real photos should the synthetic images be?
-- **img2img strength values and IP-Adapter scale values tried:**
-- **Commands:**
-- **Contact sheets:**
-- **Results on validation:**
+  Both modes start from the 15 Egyptian Mau training photos (image *i* uses
+  photo *i* mod 15), so the question is whether staying near those photos
+  beats the purely text-made `m2-base` (validation Mau recall 0.800,
+  macro-F1 0.901), which is the reference here.
+- **img2img strength values and IP-Adapter scale values tried:** strength 0.3,
+  0.5, 0.7, 0.9 and scale 0.3, 0.5, 0.7, 1.0, from "almost the photo" to
+  "almost a new image". Everything else is the same as in `m2-base`: SD 1.5,
+  DPM, 30 steps, guidance 7.5, seeds 1000 + *i*, the default negative prompt and
+  the same four prompts, so the only change is how much the photo steers the
+  image. With strength *s*, img2img runs only 30 × *s* of the steps (9, 15, 21,
+  27). Since 15 and 4 share no factor, every photo is paired with every prompt.
+- **Commands:** generation and training ran locally on an RTX 4070 Ti SUPER.
+  `PROMPTS` stands for the four `--prompt` options of `m2-base`.
+
+  ```bash
+  uv run synth-generate --name m3-strength-0.5 --mode img2img --strength 0.5 $PROMPTS
+  uv run synth-train --name m3-strength-0.5 --method synthetic --pool m3-strength-0.5 \
+      --tag mode=img2img --tag strength=0.5
+  uv run synth-generate --name m3-ip-0.5 --mode ip-adapter --ip-adapter-scale 0.5 $PROMPTS
+  uv run synth-train --name m3-ip-0.5 --method synthetic --pool m3-ip-0.5 \
+      --tag mode=ip-adapter --tag scale=0.5
+  # the same for strength 0.3, 0.7, 0.9 and scale 0.3, 0.7, 1.0
+  uv run python evidence/m3_report.py val
+  uv run python evidence/m3_report.py sheet
+  ```
+
+- **Contact sheets** (each pair is the source photo, then the result):
+  [strength 0.3](pools/m3-strength-0.3/contact-sheet.jpg),
+  [0.5](pools/m3-strength-0.5/contact-sheet.jpg),
+  [0.7](pools/m3-strength-0.7/contact-sheet.jpg),
+  [0.9](pools/m3-strength-0.9/contact-sheet.jpg);
+  [scale 0.3](pools/m3-ip-0.3/contact-sheet.jpg),
+  [0.5](pools/m3-ip-0.5/contact-sheet.jpg),
+  [0.7](pools/m3-ip-0.7/contact-sheet.jpg),
+  [1.0](pools/m3-ip-1.0/contact-sheet.jpg).
+  [Same samples in every pool](evidence/m3-pools-same-samples.jpg) (top row
+  the source photo, then one row per pool) shows what each setting changes. I
+  looked at the 24 images of every contact sheet and at this grid.
+
+  ![Same samples in every pool](evidence/m3-pools-same-samples.jpg)
+
+  - **Strength 0.3:** near copies. Pose, background, coat and even the
+    photographer's signature (samples 5 and 20) stay; the model only smooths
+    the fur a little. These images add almost nothing that `oversample` did not.
+  - **Strength 0.5:** the same photo with a new surface: sharper, more
+    contrasted spots, slightly changed faces and backgrounds. Still clearly the
+    same 15 cats in the same 15 poses.
+  - **Strength 0.7:** the rough layout of the photo stays, but pose, scene and
+    framing change, so the cats look new. The coat colour of the photo often
+    stays (the bronze cat of 0001), but not always (the bronze cat of 0012
+    turns silver with black spots). Failures appear: a cat turned into a ceramic
+    figurine with an ornament (0014), melted faces (0003, 0010), giant ears
+    (0021), and stripes instead of spots (0011, 0015).
+  - **Strength 0.9:** almost a text-to-image picture; only a rough colour scheme
+    of the photo is left. The `m2-base` failures return: leopard blotches
+    (0003, 0012), extreme close-ups of a yellow-eyed face (0001, 0021), a cat
+    cut off by the frame (0005). One image (0051, from `Egyptian_Mau_134`) was
+    blocked by the safety filter, so the pool has 109 usable images.
+  - **IP-Adapter, any scale:** the source photo steers colours and sometimes the
+    background (the brick wall and fence of sample 6), but not the pose. Most
+    cats sit facing the camera, with exaggerated, very black spots, huge ears and
+    a thin "oriental" body: a caricature of the breed rather than the cat in the
+    photo. At 0.3 the images still look like `m2-base` with varied rooms; from
+    0.5 up they become more uniform (the same sitting pose again and again) and
+    more cartoon-like, and 1.0 adds nothing visible over 0.7. Four images of
+    scale 1.0 (0029, 0044, 0089, 0104) were blocked by the safety filter, all
+    from the same photo, `Egyptian_Mau_192`, so the photo itself triggers it;
+    that pool has 106 usable images.
+
+- **Results on validation:** 5 seeds, 20 Egyptian Mau photos (one photo = 0.05
+  recall).
+
+  | Seed | oversample | t2i base | img2img 0.3 | 0.5 | 0.7 | 0.9 | ip 0.3 | 0.5 | 0.7 | 1.0 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 0.650 | 0.800 | 0.700 | 0.750 | 0.850 | 0.800 | 0.850 | 0.750 | 0.750 | 0.750 |
+  | 1 | 0.600 | 0.800 | 0.650 | 0.700 | 0.750 | 0.800 | 0.750 | 0.650 | 0.650 | 0.700 |
+  | 2 | 0.650 | 0.800 | 0.750 | 0.750 | 0.750 | 0.800 | 0.750 | 0.700 | 0.650 | 0.650 |
+  | 3 | 0.750 | 0.800 | 0.750 | 0.800 | 0.850 | 0.850 | 0.850 | 0.800 | 0.800 | 0.800 |
+  | 4 | 0.700 | 0.800 | 0.750 | 0.800 | 0.850 | 0.800 | 0.800 | 0.700 | 0.700 | 0.750 |
+  | **Mau recall** | **0.670** | **0.800** | **0.720** | **0.760** | **0.810** | **0.810** | **0.800** | **0.720** | **0.710** | **0.730** |
+  | SD | 0.057 | 0.000 | 0.045 | 0.042 | 0.055 | 0.022 | 0.050 | 0.057 | 0.065 | 0.057 |
+  | **Macro-F1** | **0.894** | **0.901** | **0.890** | **0.899** | **0.906** | **0.902** | **0.904** | **0.893** | **0.890** | **0.894** |
+  | Other 7 breeds' recall | 0.929 | 0.916 | 0.916 | 0.920 | 0.920 | 0.916 | 0.919 | 0.919 | 0.917 | 0.919 |
+  | Bengal recall | 0.820 | 0.840 | 0.800 | 0.810 | 0.840 | 0.840 | 0.870 | 0.850 | 0.850 | 0.860 |
+  | Other photos called Mau | 1.2 | 1.0 | 1.4 | 1.4 | 1.0 | 1.0 | 0.4 | 0.6 | 0.6 | 0.8 |
+  | Mau photos called Bengal | 2.4 | 2.0 | 2.2 | 1.6 | 1.4 | 2.0 | 1.6 | 2.4 | 2.4 | 2.2 |
+  | Mau precision | 0.919 | 0.941 | 0.913 | 0.917 | 0.942 | 0.942 | 0.978 | 0.962 | 0.965 | 0.949 |
+
+  ![Validation results](evidence/m3-val-results.png)
+
+  ![Recall and macro-F1 against strength and scale](evidence/m3-val-sweeps.png)
+
+  The sweep plots show each setting against the Meeting 2 pool (`t2i base`) and
+  the three Meeting 1 baselines (`real`, `oversample`, `augment`).
+
+  Files: [per seed](evidence/m3-val-seeds.csv),
+  [summary](evidence/m3-val-summary.csv),
+  [paired differences](evidence/m3-val-differences.csv),
+  [recall per breed](evidence/m3-val-breed-recall.csv),
+  [per Mau photo](evidence/m3-val-mau-photos.csv).
+
 - **What I see:**
-- **Best run of each mode, and its test result:**
+  - **img2img: the further from the photo, the better, up to 0.7.** Mau recall
+    rises steadily with strength: 0.720 → 0.760 → 0.810 → 0.810, and macro-F1
+    with it (0.890 → 0.906, then 0.902). Near copies (0.3) beat `oversample`
+    only slightly (+0.05, up in 4 seeds) and lose to `m2-base` in all 5 seeds
+    (−0.08) and on macro-F1 in all 5. This is the main answer to the question:
+    images that stay too close to the 15 photos behave like oversampling,
+    because they show the classifier the same cats again.
+  - **img2img 0.7 and 0.9 tie with `m2-base`.** Both are +0.01 on Mau recall
+    (0.2 of a photo); 0.7 is up in 3 seeds and down in 2, 0.9 is tied in 4. Both
+    beat `oversample` in all 5 seeds (+0.14). So keeping the real colours and
+    layout (0.7) is not clearly better on validation than drawing from text,
+    but it is not worse either, and 0.7 has the fewest Mau photos called Bengal
+    of all runs (1.4 per seed, against 2.0 for `m2-base`).
+  - **IP-Adapter: weaker is better.** Scale 0.3 equals `m2-base` (0.800, two
+    seeds up, two down, one tied) and has the best Mau precision of all runs
+    (0.978, only 0.4 other photos called Mau). From 0.5 up recall falls to
+    0.71–0.73, below `m2-base` in 4 of 5 seeds and only 0.04–0.06 above
+    `oversample`. This fits the contact sheets: a stronger image prompt makes
+    the cats more uniform and more cartoon-like, not closer to the real photos.
+  - **Which photos change.** `Egyptian_Mau_15` (the small cat in a room) is found
+    in 5/5 seeds by `m2-base` and img2img 0.9, but only 2/5 by 0.7 and 0/5 by 0.3
+    and 0.5: the photo-based pools keep the framing of the training photos, which
+    have no small cat in a room. `Egyptian_Mau_171` goes the other way (0/5 for
+    `m2-base`, 3/5 for img2img 0.5 and 0.7 and for IP 1.0). `_131` and `_155`
+    are still missed by every run.
+  - **Limits.** As before, 20 photos and 5 training seeds, so differences below
+    0.05 recall are within one photo. All pools reuse the seeds and prompts of
+    `m2-base`, so they are paired comparisons, but one set of generated images
+    per setting.
+
+- **How close to the real photos should the images be?**
+
+  ![Near copies and new poses from the same training photos](evidence/m3-how-close.jpg)
+
+  Each row starts from one training photo (left); the last row shows two
+  validation photos discussed below (`uv run python evidence/m3_report.py
+  examples`). Near copies do not help. At strength 0.3 the image is the
+  training photo again, down to the photographer's signature (row 1,
+  `Egyptian_Mau_124`), so the classifier sees the same 15 cats in the same 15
+  poses, and the result (Mau recall 0.720) is close to `oversample` (0.670),
+  which repeats those photos. What helps is a new pose and scene: at strength
+  0.7 the cat of row 2 lies on a bed instead of sitting on a chair, and the cat
+  of row 3 gets a new body and framing, and recall rises to 0.810, shared best
+  of the meeting with 0.9. Going further (0.9) gives the same recall, because the images
+  are then almost text-made: row 2 becomes a close-up face that ignores the
+  photo, as in `m2-base`. Getting away from the photo also brings failures:
+  row 4 at 0.7 is a ceramic figurine with a cat's head. IP-Adapter at 0.3
+  (last column) draws a new cat, mostly in a new room (rows 2–4), and ties with
+  `m2-base`; a
+  stronger scale makes the cats more uniform and lowers recall. The validation
+  photos show where closeness costs something: `Egyptian_Mau_15`, a small cat on
+  a bed in a room, is found in 5/5 seeds by `m2-base` and strength 0.9, 2/5 by
+  0.7 and 0/5 by 0.3 and 0.5, because pools close to the training photos keep
+  their studio framing. In the other direction, `Egyptian_Mau_171`, a cat in a
+  wire cage, is found 3/5 by strength 0.5 and 0.7 and 0/5 by `m2-base`; one
+  training photo shows a cat on a wire fence in front of a brick wall, and those
+  pools keep that scene, but this link is my guess, not something I tested. So
+  the answer is: images should be far enough from the photos to show new poses
+  and scenes (strength 0.7, or a weak IP-Adapter), but staying near them adds
+  little beyond what text alone gives.
+
+- **Best run of each mode, chosen on validation before testing:**
+  - **img2img: `m3-strength-0.7`.** It ties with 0.9 on Mau recall (0.810) and
+    has the higher macro-F1 (0.906 vs 0.902), the fewest Mau photos called
+    Bengal, and it is the only img2img run that beats `oversample` in all 5
+    seeds on both recall and macro-F1. It also answers the question of this
+    meeting better than 0.9, which is nearly a text-to-image picture. The gap to
+    0.9 is below one photo, so this is a close call.
+  - **IP-Adapter: `m3-ip-0.3`.** Clearly the best scale: 0.800 against
+    0.710–0.730 for the others, with the best Mau precision.
+
+- **Test results:** 30 Egyptian Mau test photos (one photo = 0.033 recall).
+
+  ```bash
+  uv run synth-test --run m3-strength-0.7
+  uv run synth-test --run m3-ip-0.3
+  uv run python evidence/m3_report.py test
+  ```
+
+  | Seed | Mau recall: oversample | t2i base | **img2img 0.7** | **ip 0.3** | Macro-F1: oversample | t2i base | **img2img 0.7** | **ip 0.3** |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 0.667 | 0.800 | 0.833 | 0.700 | 0.874 | 0.892 | 0.900 | 0.887 |
+  | 1 | 0.633 | 0.800 | 0.767 | 0.800 | 0.873 | 0.900 | 0.879 | 0.879 |
+  | 2 | 0.667 | 0.633 | 0.800 | 0.767 | 0.886 | 0.869 | 0.896 | 0.900 |
+  | 3 | 0.700 | 0.733 | 0.700 | 0.700 | 0.891 | 0.887 | 0.883 | 0.891 |
+  | 4 | 0.700 | 0.833 | 0.733 | 0.767 | 0.862 | 0.900 | 0.875 | 0.892 |
+  | **Mean** | **0.673** | **0.760** | **0.767** | **0.747** | **0.877** | **0.889** | **0.887** | **0.890** |
+  | SD | 0.028 | 0.080 | 0.053 | 0.045 | 0.011 | 0.013 | 0.011 | 0.008 |
+
+  | Mean over seeds | real | oversample | augment | t2i base | img2img 0.7 | ip 0.3 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Mau recall | 0.500 | 0.673 | 0.633 | 0.760 | 0.767 | 0.747 |
+  | Macro-F1 | 0.857 | 0.877 | 0.878 | 0.889 | 0.887 | 0.890 |
+  | Other 7 breeds' recall | 0.914 | 0.908 | 0.915 | 0.909 | 0.904 | 0.910 |
+  | Bengal recall | 0.933 | 0.900 | 0.887 | 0.927 | 0.880 | 0.913 |
+  | Other photos called Mau | 0.0 | 0.2 | 1.0 | 0.8 | 1.2 | 0.2 |
+  | Mau precision | 1.000 | 0.991 | 0.950 | 0.964 | 0.951 | 0.991 |
+  | Mau photos called Bengal | 9.0 | 4.2 | 4.8 | 4.0 | 3.8 | 4.8 |
+  | Mau photos called Russian Blue | 5.2 | 4.2 | 4.4 | 2.2 | 2.2 | 1.6 |
+
+  ![Test results](evidence/m3-test-results.png)
+
+  Files: [per seed](evidence/m3-test-seeds.csv),
+  [summary](evidence/m3-test-summary.csv),
+  [paired differences](evidence/m3-test-differences.csv),
+  [recall per breed](evidence/m3-test-breed-recall.csv),
+  [per Mau photo](evidence/m3-test-mau-photos.csv).
+
+  - **Both chosen runs beat the Meeting 1 baselines.** Against `oversample`,
+    img2img 0.7 gains +0.093 Mau recall (up in 4 seeds, tied in 1) and IP 0.3
+    gains +0.073 (up in 4, tied in 1); IP 0.3 also has higher macro-F1 in all 5
+    seeds (+0.013).
+  - **Neither beats `m2-base`.** img2img 0.7 is +0.007 on Mau recall (0.2 of a
+    photo; up in 2 seeds, down in 3) and IP 0.3 is −0.013 (up in 1, down in 3).
+    Macro-F1 is the same within 0.003. As on validation, starting from the
+    training photos does not help more than drawing from text alone.
+  - **The two modes fail differently.** img2img 0.7 costs Bengal: Bengal recall
+    0.880 (−0.047 vs `m2-base`, down in 4 seeds) and 1.2 other photos called Mau
+    per seed. IP 0.3 keeps the other breeds safe: Mau precision 0.991 (the same
+    as `oversample`), no Bengal photo called Mau, and the fewest Mau photos called
+    Russian Blue (1.6). Its weak point is the opposite: more Mau photos called
+    Bengal (4.8 vs 4.0).
+  - **Validation versus test.** The ranking held only partly. IP 0.3's high Mau
+    precision held (0.978 → 0.991). img2img 0.7's advantage on Mau-vs-Bengal
+    confusion did not: on test it calls Bengal photos Mau more often than
+    `m2-base`. All three synthetic runs lie within one photo of each other on Mau
+    recall, so none can be called best.
+  - **Which photos change.** img2img 0.7 finds some photos no other run finds
+    (`Egyptian_Mau_84` 3/5, `_58` 1/5), but loses `_70`, which `m2-base` finds
+    2/5. `_215` and `_69` are still missed by every model so far.
+  - **Answer to the question.** Images should not stay close to the real photos:
+    near copies (strength 0.3) behave like oversampling, and the best img2img
+    strength is the one that changes pose and scene. Using the photo as a weak
+    hint (img2img 0.7, IP 0.3) is as good as text alone but not better.
+  - **Reference for Meeting 4:** `m2-base` stays the reference (Mau recall
+    0.760, macro-F1 0.889), since neither Meeting 3 run beats it by more than one
+    photo.
 
 ## Meeting 4 — Editing training photos
 
