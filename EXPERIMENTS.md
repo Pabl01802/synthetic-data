@@ -616,13 +616,248 @@ effect is still a result: say so and say why.
 
 ## Meeting 4 — Editing training photos
 
-- **Question:** Does the classifier need new cats or new backgrounds?
+- **Question:** Does the classifier need new cats or new backgrounds? In
+  Meetings 2 and 3 the model drew the whole cat; here every pixel of the real
+  cat is kept and only what surrounds it changes. If backgrounds and framing
+  were what the 15 photos lack, these pools should match `m2-base`
+  (validation Mau recall 0.800, macro-F1 0.901).
 - **Background prompts and outpainting scales tried:**
-- **Commands:**
-- **Contact sheets:**
-- **Results on validation:**
+
+  | Pool | Mode | Prompt(s) | Setting |
+  | --- | --- | --- | --- |
+  | `m4-background-one` | inpaint | *sofa* | one scene for all images |
+  | `m4-backgrounds` | inpaint | *sofa*, *garden*, *bedroom* | three scenes in turn |
+  | `m4-outpaint-1.25` | outpaint | *wide* | scale 1.25 |
+  | `m4-outpaint-1.5` | outpaint | *wide* | scale 1.5 |
+  | `m4-outpaint-2.0` | outpaint | *wide* | scale 2.0 |
+
+  - *sofa*: `a photo of an Egyptian Mau cat with a spotted coat on a sofa in a living room`
+  - *garden*: `a photo of an Egyptian Mau cat with a spotted coat on green grass in a garden`
+  - *bedroom*: `a photo of an Egyptian Mau cat with a spotted coat on a bed in a bright bedroom`
+  - *wide*: `a wide photo of an Egyptian Mau cat with a spotted coat and its surroundings`
+
+  Everything else is the default: SD 1.5 inpainting model, DPM, 30 steps,
+  guidance 7.5, seeds 1000 + *i*. Inpainting starts from 14 photos, because
+  the annotation of `Egyptian_Mau_165` marks no cat; outpainting uses all 15.
+  I used three scenes, not four, so that with 14 photos every photo meets every
+  scene (14 and 4 share a factor, so with four scenes each photo would only
+  get two of them).
+- **Commands:** generation and training ran locally on an RTX 4070 Ti SUPER.
+
+  ```bash
+  uv run synth-generate --name m4-background-one --mode inpaint --prompt "<sofa>"
+  uv run synth-generate --name m4-backgrounds --mode inpaint \
+      --prompt "<sofa>" --prompt "<garden>" --prompt "<bedroom>"
+  uv run synth-generate --name m4-outpaint-1.5 --mode outpaint --outpaint-scale 1.5 \
+      --prompt "<wide>"
+  uv run synth-train --name m4-background-one --method synthetic --pool m4-background-one \
+      --tag mode=inpaint --tag scenes=1
+  uv run synth-train --name m4-backgrounds --method synthetic --pool m4-backgrounds \
+      --tag mode=inpaint --tag scenes=3
+  uv run synth-train --name m4-outpaint-1.5 --method synthetic --pool m4-outpaint-1.5 \
+      --tag mode=outpaint --tag scale=1.5
+  # the same for outpaint scales 1.25 and 2.0
+  uv run python evidence/m4_report.py val
+  uv run python evidence/m4_report.py sheet
+  uv run python evidence/m4_report.py all
+  ```
+
+- **Contact sheets** (each pair is the photo with its mask in red, or the
+  photo, then the result):
+  [inpaint, one scene](pools/m4-background-one/contact-sheet.jpg),
+  [inpaint, three scenes](pools/m4-backgrounds/contact-sheet.jpg),
+  [outpaint 1.25](pools/m4-outpaint-1.25/contact-sheet.jpg),
+  [1.5](pools/m4-outpaint-1.5/contact-sheet.jpg),
+  [2.0](pools/m4-outpaint-2.0/contact-sheet.jpg).
+  To count failures I looked at every image of every pool in numbered grids:
+  [one scene](evidence/m4-all-background-one.jpg),
+  [three scenes](evidence/m4-all-backgrounds.jpg),
+  [1.25](evidence/m4-all-outpaint-1.25.jpg),
+  [1.5](evidence/m4-all-outpaint-1.5.jpg),
+  [2.0](evidence/m4-all-outpaint-2.0.jpg). The counts below are by eye, so
+  they are approximate.
+
+  ![The same training photos in every pool](evidence/m4-pools-same-photos.jpg)
+
+  - **The cat is unchanged.** In every inpainted image the cat's pixels are the
+    original ones, as the tool puts them back after generation; only a thin fur
+    edge is repainted. The photographer's signatures disappear, because they sit
+    in the background (`Egyptian_Mau_124`, row 3 above).
+  - **Coat fills the background** (inpainting): the most frequent failure.
+    Every image from `Egyptian_Mau_144` and `Egyptian_Mau_147` has it — 16 of
+    110 in each inpainted pool. These are the photos with the most background
+    (86% and 74% of the frame), so the model fills a large empty area with the
+    only texture it has been told about: a huge spotted body, as if a second,
+    giant cat lay behind the real one (0007, 0008, 0021, 0022). Leopard-print
+    sofas and cushions appear in about one image in ten more (0003, 0012, 0068,
+    0081 in `m4-background-one`).
+  - **Wrong scene:** in `m4-backgrounds` the garden prompt works (green grass,
+    0004, 0016, 0019), but the bedroom prompt mostly gives another living room
+    with a blanket, so the pool has two kinds of scene, not three.
+  - **Blocked:** the safety filter blocked 3 images of `m4-background-one` and 4
+    of `m4-backgrounds`, all from one photo, `Egyptian_Mau_117`, and one image
+    of `m4-outpaint-1.25` (0097, from `Egyptian_Mau_144`). The runs still draw
+    55 usable images.
+  - **Photo becomes a picture** (outpainting): when the photo is a studio shot
+    on a plain backdrop, the model continues it as a framed print or a box, not
+    as a room. This happens to almost every image from the six studio photos —
+    roughly 30–35 of 110 at scale 1.25 and 1.5. At 2.0 there are fewer flat
+    frames, but more "photo inside a box, window or arch" (0005, 0023, 0034,
+    0104). Some frames contain made-up text (0014 at 1.25 and 1.5). Photos taken
+    in a real room or garden are extended well (the window blinds of 0001, the
+    brick yard of 0006).
+  - **Outpainting keeps the old background.** Even when it works, the photo's
+    own backdrop stays in the centre around the cat, so the cat is seen on the
+    same studio cloth as before, only smaller.
+
+- **Results on validation:** 5 seeds, 20 Egyptian Mau photos (one photo = 0.05
+  recall). Earlier runs are repeated for comparison.
+
+  | Seed | oversample | t2i base | img2img 0.7 | inpaint 1 scene | inpaint 3 scenes | outpaint 1.25 | 1.5 | 2.0 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 0.650 | 0.800 | 0.850 | 0.800 | 0.700 | 0.750 | 0.750 | 0.600 |
+  | 1 | 0.600 | 0.800 | 0.750 | 0.650 | 0.650 | 0.600 | 0.550 | 0.550 |
+  | 2 | 0.650 | 0.800 | 0.750 | 0.700 | 0.700 | 0.600 | 0.600 | 0.600 |
+  | 3 | 0.750 | 0.800 | 0.850 | 0.800 | 0.750 | 0.750 | 0.750 | 0.750 |
+  | 4 | 0.700 | 0.800 | 0.850 | 0.700 | 0.750 | 0.650 | 0.650 | 0.650 |
+  | **Mau recall** | **0.670** | **0.800** | **0.810** | **0.730** | **0.710** | **0.670** | **0.660** | **0.630** |
+  | SD | 0.057 | 0.000 | 0.055 | 0.067 | 0.042 | 0.076 | 0.089 | 0.076 |
+  | **Macro-F1** | **0.894** | **0.901** | **0.906** | **0.884** | **0.876** | **0.884** | **0.884** | **0.877** |
+  | Other 7 breeds' recall | 0.929 | 0.916 | 0.920 | 0.909 | 0.901 | 0.917 | 0.919 | 0.916 |
+  | Bengal recall | 0.820 | 0.840 | 0.840 | 0.750 | 0.720 | 0.820 | 0.790 | 0.780 |
+  | Other photos called Mau | 1.2 | 1.0 | 1.0 | 2.6 | 3.2 | 1.4 | 1.6 | 1.4 |
+  | Mau precision | 0.919 | 0.941 | 0.942 | 0.853 | 0.818 | 0.907 | 0.892 | 0.899 |
+
+  `real` (0.490, 0.855), `augment` (0.700, 0.882) and IP 0.3 (0.800, 0.904)
+  are in the files and the plots.
+
+  ![Validation results](evidence/m4-val-results.png)
+
+  ![Outpainting scale against the other methods](evidence/m4-val-outpaint.png)
+
+  Files: [per seed](evidence/m4-val-seeds.csv),
+  [summary](evidence/m4-val-summary.csv),
+  [paired differences](evidence/m4-val-differences.csv),
+  [recall per breed](evidence/m4-val-breed-recall.csv),
+  [per Mau photo](evidence/m4-val-mau-photos.csv),
+  [other photos called Mau](evidence/m4-val-false-mau.csv).
+
 - **What I see:**
-- **Best run of each mode, and its test result:**
+  - **New backgrounds help a little; new cats help more.** Inpainting raises
+    Mau recall over `oversample` by +0.06 (one scene) and +0.04 (three scenes),
+    up in 4 seeds and tied in 1. But it stays below `m2-base` (−0.07 and
+    −0.09) and lowers macro-F1 below both `oversample` and `m2-base` in all 5
+    seeds. So the answer to the question is: the classifier needs new cats more
+    than new backgrounds.
+  - **Inpainting behaves like strong augmentation, Bengal included.** The
+    three-scene pool has almost the same profile as `augment` from Meeting 1:
+    Mau recall 0.710 vs 0.700, Bengal recall 0.720 vs 0.720, other photos
+    called Mau 3.2 vs 3.0. Both show the same 15 real cats in new contexts, and
+    both make the model call more spotted Bengals Mau (Bengal recall −0.09 and
+    −0.12 vs `m2-base`, down in 4 and 5 seeds).
+  - **Outpainting is oversampling with a frame.** Scale 1.25 equals
+    `oversample` on Mau recall (0.670, two seeds up, two down, one tied), and
+    larger scales are worse: 0.660 at 1.5 and 0.630 at 2.0, below `oversample`
+    in 4 of 5 seeds. The cat gets smaller, keeps its old backdrop, and often
+    ends up inside a painted frame, so the added images carry less of the cat
+    and no new cat.
+  - **Looking for shortcuts.** With one scene, all 55 added Mau images are on a
+    sofa, so the classifier could learn "sofa = Mau". The results do not show
+    this. The five validation photos that runs call Mau by mistake are all
+    Bengals, and none is on a sofa: `Bengal_173` on a carpet by cables,
+    `Bengal_156` on cardboard, `Bengal_166` on a cat tree against a blue wall, `Bengal_159` on
+    stairs, `Bengal_184` on grass. And three scenes are not better than one;
+    they are slightly worse on every metric. The only hint of a scene shortcut
+    is `Bengal_184`, the one Bengal on grass, which only the three-scene pool
+    (with its garden prompt) calls Mau, in 2 of 5 seeds — one photo, too little
+    to call. What the mistakes do share is a spotted coat, and the inpainted
+    backgrounds are often spotted too (the coat-fills-background failure and
+    the leopard-print sofas). My guess is that the shortcut learned is
+    "spotted texture anywhere in the image = Mau", which would explain why
+    Bengal suffers; I have not tested this.
+  - **Which photos change.** `Egyptian_Mau_15` (the small cat in a room) is
+    found 0/5 by both inpainted pools, against 5/5 by `m2-base`: a new
+    background does not make the 15 cats look like that cat. Outpainting finds
+    it in 1–3 of 5 seeds, as the cat gets smaller in the frame. `_131` and
+    `_155` are still missed by every run.
+  - **Limits.** As before, 20 photos and 5 seeds; differences below 0.05 are
+    within one photo. The failure counts are by eye.
+
+- **Best run of each mode, chosen on validation before testing:**
+  - **Inpainting: `m4-background-one`.** It beats three scenes on Mau recall
+    (0.730 vs 0.710; up in 2 seeds, tied in 2, down in 1), macro-F1 (higher in
+    4 of 5 seeds), Bengal recall and Mau precision. This goes against the idea
+    that several scenes should help; the difference is small (0.4 of a photo on
+    recall), so the honest reading is that the number of scenes does not matter
+    here, not that one scene is better.
+  - **Outpainting: `m4-outpaint-1.25`.** It ties with 1.5 on macro-F1 and is
+    0.01 ahead on Mau recall (one seed up, four tied), with better Bengal recall
+    (0.820 vs 0.790). Recall falls as the scale grows, so the smallest scale is
+    the natural choice, but the gap to 1.5 is within one photo.
+
+- **Test results:** 30 Egyptian Mau test photos (one photo = 0.033 recall).
+
+  ```bash
+  uv run synth-test --run m4-background-one
+  uv run synth-test --run m4-outpaint-1.25
+  uv run python evidence/m4_report.py test
+  ```
+
+  | Seed | Mau recall: oversample | t2i base | **inpaint 1 scene** | **outpaint 1.25** | Macro-F1: oversample | t2i base | **inpaint 1 scene** | **outpaint 1.25** |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 0.667 | 0.800 | 0.767 | 0.667 | 0.874 | 0.892 | 0.887 | 0.865 |
+  | 1 | 0.633 | 0.800 | 0.733 | 0.600 | 0.873 | 0.900 | 0.887 | 0.860 |
+  | 2 | 0.667 | 0.633 | 0.733 | 0.633 | 0.886 | 0.869 | 0.891 | 0.877 |
+  | 3 | 0.700 | 0.733 | 0.733 | 0.700 | 0.891 | 0.887 | 0.896 | 0.887 |
+  | 4 | 0.700 | 0.833 | 0.767 | 0.700 | 0.862 | 0.900 | 0.875 | 0.870 |
+  | **Mean** | **0.673** | **0.760** | **0.747** | **0.660** | **0.877** | **0.889** | **0.887** | **0.872** |
+  | SD | 0.028 | 0.080 | 0.018 | 0.043 | 0.011 | 0.013 | 0.008 | 0.010 |
+
+  | Mean over seeds | real | oversample | augment | t2i base | img2img 0.7 | ip 0.3 | inpaint 1 scene | outpaint 1.25 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Mau recall | 0.500 | 0.673 | 0.633 | 0.760 | 0.767 | 0.747 | 0.747 | 0.660 |
+  | Macro-F1 | 0.857 | 0.877 | 0.878 | 0.889 | 0.887 | 0.890 | 0.887 | 0.872 |
+  | Other 7 breeds' recall | 0.914 | 0.908 | 0.915 | 0.909 | 0.904 | 0.910 | 0.908 | 0.904 |
+  | Bengal recall | 0.933 | 0.900 | 0.887 | 0.927 | 0.880 | 0.913 | 0.867 | 0.893 |
+  | Other photos called Mau | 0.0 | 0.2 | 1.0 | 0.8 | 1.2 | 0.2 | 1.8 | 0.6 |
+  | Mau precision | 1.000 | 0.991 | 0.950 | 0.964 | 0.951 | 0.991 | 0.928 | 0.972 |
+  | Mau photos called Bengal | 9.0 | 4.2 | 4.8 | 4.0 | 3.8 | 4.8 | 3.6 | 4.0 |
+  | Mau photos called Russian Blue | 5.2 | 4.2 | 4.4 | 2.2 | 2.2 | 1.6 | 2.8 | 4.4 |
+
+  ![Test results](evidence/m4-test-results.png)
+
+  Files: [per seed](evidence/m4-test-seeds.csv),
+  [summary](evidence/m4-test-summary.csv),
+  [paired differences](evidence/m4-test-differences.csv),
+  [recall per breed](evidence/m4-test-breed-recall.csv),
+  [per Mau photo](evidence/m4-test-mau-photos.csv),
+  [other photos called Mau](evidence/m4-test-false-mau.csv).
+
+  - **Inpainting did better on test than on validation.** Mau recall 0.747
+    beats `oversample` in all 5 seeds (+0.073), and so does macro-F1 (+0.010).
+    It is now only −0.013 behind `m2-base` (0.4 of a photo; up in 1 seed, tied
+    in 1, down in 3) and equal to IP 0.3. It is also the most stable synthetic
+    run (SD 0.018, all seeds between 0.733 and 0.767). On validation it was
+    0.07 behind `m2-base`, so the validation ranking under-rated it.
+  - **The Bengal cost stays.** Bengal recall falls to 0.867, the lowest of all
+    runs (−0.060 vs `m2-base`, down in 4 seeds), and other photos called Mau
+    rise to 1.8 per seed, the most of all runs; Mau precision is the lowest
+    (0.928). Almost all of these are Bengals (`Bengal_7`, `_54`, `_2`), as on
+    validation, so the spotted-texture explanation fits the test photos too.
+  - **Outpainting stays at the level of `oversample`.** Mau recall 0.660
+    (−0.013, tied in 3 seeds, down in 2) and macro-F1 0.872, the lowest of the
+    synthetic runs, though it is gentle on the other breeds (Mau precision
+    0.972). Its Mau photos called Russian Blue are back at the `oversample`
+    level (4.4 vs 2.2 for `m2-base`): without new cats, the confusion with grey
+    breeds that new cats fixed in Meeting 2 returns.
+  - **Answer to the question.** New backgrounds on the real cats help (on
+    test, about as much as new cats), but they come with a cost to Bengal that
+    new cats do not have; new framing (outpainting) does not help. The
+    classifier gains most from new cats, and new backgrounds are a partial
+    substitute.
+  - **Reference for the final comparison:** `m2-base` (0.760, 0.889) is still
+    the best single run on Mau recall, but inpainting, img2img 0.7 and IP 0.3
+    are all within one photo of it.
 
 ## Final comparison
 

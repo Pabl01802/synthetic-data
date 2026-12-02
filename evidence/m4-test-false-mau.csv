@@ -1,0 +1,11 @@
+image,breed,real,oversample,augment,t2i base,img2img 0.7,ip 0.3,inpaint 1 scene,outpaint 1.25
+Bengal_2,Bengal,0,1,0,0,4,0,2,2
+Bengal_87,Bengal,0,0,0,1,0,0,0,1
+Bengal_7,Bengal,0,0,3,0,0,0,3,0
+Bengal_54,Bengal,0,0,0,0,0,0,3,0
+Abyssinian_21,Abyssinian,0,0,0,0,0,0,1,0
+Bombay_23,Bombay,0,0,0,1,1,1,0,0
+Bengal_97,Bengal,0,0,0,0,1,0,0,0
+Bengal_42,Bengal,0,0,0,2,0,0,0,0
+Abyssinian_5,Abyssinian,0,0,1,0,0,0,0,0
+Russian_Blue_253,Russian Blue,0,0,1,0,0,0,0,0

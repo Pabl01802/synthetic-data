@@ -1,0 +1,6 @@
+image,breed,real,oversample,augment,t2i base,img2img 0.7,ip 0.3,inpaint 1 scene,inpaint 3 scenes,outpaint 1.25,outpaint 1.5,outpaint 2.0
+Bengal_166,Bengal,0,5,5,5,5,2,4,5,5,5,5
+Bengal_159,Bengal,0,0,1,0,0,0,2,0,0,2,2
+Bengal_156,Bengal,1,1,5,0,0,0,3,4,2,1,0
+Bengal_173,Bengal,0,0,4,0,0,0,4,5,0,0,0
+Bengal_184,Bengal,0,0,0,0,0,0,0,2,0,0,0
