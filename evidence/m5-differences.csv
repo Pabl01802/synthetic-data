@@ -1,0 +1,43 @@
+comparison,metric,mean,min,max,seeds_up,seeds_tied,seeds_down
+real - oversample,mau_recall,-0.17333320000000002,-0.266667,-0.033333,0,0,5
+real - oversample,macro_f1,-0.0206034,-0.040801,0.007201,1,0,4
+real - oversample,bengal_recall,0.0333332,0.0,0.066667,4,1,0
+augment - oversample,mau_recall,-0.0399998,-0.066667,-0.033333,0,0,5
+augment - oversample,macro_f1,0.0005680000000000001,-0.01741,0.014735,3,0,2
+augment - oversample,bengal_recall,-0.0133332,-0.033333,0.0,0,3,2
+t2i base - oversample,mau_recall,0.08666660000000001,-0.033333,0.166667,4,0,1
+t2i base - oversample,macro_f1,0.012290200000000001,-0.017414,0.037871,3,0,2
+t2i base - oversample,bengal_recall,0.026666600000000002,0.0,0.066667,3,2,0
+img2img 0.7 - oversample,mau_recall,0.09333320000000002,0.0,0.166667,4,1,0
+img2img 0.7 - oversample,macro_f1,0.009614800000000001,-0.007556,0.026589,4,0,1
+img2img 0.7 - oversample,bengal_recall,-0.02,-0.066667,0.0,0,3,2
+ip 0.3 - oversample,mau_recall,0.07333340000000002,0.0,0.166667,4,1,0
+ip 0.3 - oversample,macro_f1,0.012707399999999999,0.000432,0.029624,5,0,0
+ip 0.3 - oversample,bengal_recall,0.0133332,0.0,0.033333,2,3,0
+inpaint 1 scene - oversample,mau_recall,0.07333339999999999,0.033333,0.1,5,0,0
+inpaint 1 scene - oversample,macro_f1,0.0098662,0.004466,0.013877,5,0,0
+inpaint 1 scene - oversample,bengal_recall,-0.0333334,-0.1,0.033333,1,1,3
+outpaint 1.25 - oversample,mau_recall,-0.0133332,-0.033333,0.0,0,3,2
+outpaint 1.25 - oversample,macro_f1,-0.005166200000000001,-0.01256,0.008294,1,0,4
+outpaint 1.25 - oversample,bengal_recall,-0.0066666,-0.033333,0.0,0,4,1
+real - augment,mau_recall,-0.13333340000000002,-0.233333,0.033333,1,0,4
+real - augment,macro_f1,-0.021171600000000002,-0.035015,-0.002396,0,0,5
+real - augment,bengal_recall,0.046666400000000004,0.033333,0.1,5,0,0
+oversample - augment,mau_recall,0.0399998,0.033333,0.066667,5,0,0
+oversample - augment,macro_f1,-0.0005680000000000001,-0.014735,0.01741,2,0,3
+oversample - augment,bengal_recall,0.0133332,0.0,0.033333,2,3,0
+t2i base - augment,mau_recall,0.12666680000000002,0.0,0.2,4,1,0
+t2i base - augment,macro_f1,0.0117224,-0.020386,0.044157,4,0,1
+t2i base - augment,bengal_recall,0.0399998,0.0,0.1,4,1,0
+img2img 0.7 - augment,mau_recall,0.1333334,0.033333,0.2,5,0,0
+img2img 0.7 - augment,macro_f1,0.0090468,-0.001885,0.024066,4,0,1
+img2img 0.7 - augment,bengal_recall,-0.0066666,-0.033333,0.0,0,4,1
+ip 0.3 - augment,mau_recall,0.1133332,0.033333,0.2,5,0,0
+ip 0.3 - augment,macro_f1,0.0121394,0.002083,0.023843,5,0,0
+ip 0.3 - augment,bengal_recall,0.0266664,0.0,0.033333,4,1,0
+inpaint 1 scene - augment,mau_recall,0.11333320000000002,0.066667,0.133333,5,0,0
+inpaint 1 scene - augment,macro_f1,0.009298200000000001,-0.002107,0.031287,4,0,1
+inpaint 1 scene - augment,bengal_recall,-0.020000200000000003,-0.066667,0.033333,1,2,2
+outpaint 1.25 - augment,mau_recall,0.026666600000000002,0.0,0.066667,3,2,0
+outpaint 1.25 - augment,macro_f1,-0.005734,-0.019684,0.004939,2,0,3
+outpaint 1.25 - augment,bengal_recall,0.0066666,0.0,0.033333,1,4,0

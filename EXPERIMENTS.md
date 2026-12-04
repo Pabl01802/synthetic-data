@@ -861,7 +861,178 @@ effect is still a result: say so and say why.
 
 ## Final comparison
 
-- **Runs chosen in Meetings 1–4:**
-- **Results:** (your table and plot of their `test-results.json`)
-- **Did the validation ranking hold on the test photos?**
-- **Recommendation:** use, revise, or reject synthetic data for this task.
+- **Runs chosen in Meetings 1–4:** each was chosen on validation and written
+  down before its test; no choice was changed after a test result.
+
+  | Meeting | Run | Method | Why it was chosen |
+  | --- | --- | --- | --- |
+  | 1 | `m1-real` | no added images | baseline (all three are tested) |
+  | 1 | `m1-oversample` | repeat the 15 photos | baseline |
+  | 1 | `m1-augment` | repeat with stronger augmentation | baseline |
+  | 2 | `m2-base` | text-to-image, SD 1.5, four prompts | ties with three other settings, most stable |
+  | 3 | `m3-strength-0.7` | img2img from the photos | best img2img on recall and macro-F1 |
+  | 3 | `m3-ip-0.3` | IP-Adapter from the photos | clearly best scale |
+  | 4 | `m4-background-one` | inpaint a new background | best inpainting, by a small margin |
+  | 4 | `m4-outpaint-1.25` | outpaint a wider frame | best outpainting, by a small margin |
+
+- **Commands:** no new tests; everything comes from the saved
+  `test-results.json` and `results.json` files.
+
+  ```bash
+  uv run python evidence/m5_report.py
+  ```
+
+- **Results:** test photos, 30 Egyptian Mau (one photo = 0.033 recall), mean
+  and spread over the 5 training seeds.
+
+  | Method | Mau recall | SD | min–max | Macro-F1 | SD | Bengal recall |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | real | 0.500 | 0.097 | 0.433–0.667 | 0.857 | 0.008 | 0.933 |
+  | oversample | 0.673 | 0.028 | 0.633–0.700 | 0.877 | 0.011 | 0.900 |
+  | augment | 0.633 | 0.024 | 0.600–0.667 | 0.878 | 0.013 | 0.887 |
+  | t2i base | 0.760 | 0.080 | 0.633–0.833 | 0.889 | 0.013 | 0.927 |
+  | img2img 0.7 | **0.767** | 0.053 | 0.700–0.833 | 0.887 | 0.011 | 0.880 |
+  | ip 0.3 | 0.747 | 0.045 | 0.700–0.800 | **0.890** | 0.008 | 0.913 |
+  | inpaint 1 scene | 0.747 | 0.018 | 0.733–0.767 | 0.887 | 0.008 | 0.867 |
+  | outpaint 1.25 | 0.660 | 0.043 | 0.600–0.700 | 0.872 | 0.010 | 0.893 |
+
+  Differences from the two classical baselines, seed by seed (mean, range, and
+  in how many of 5 seeds the method is higher / tied / lower):
+
+  | Method | Mau recall − oversample | Mau recall − augment | Macro-F1 − oversample | Macro-F1 − augment |
+  | --- | --- | --- | --- | --- |
+  | t2i base | +0.087 (−0.033 to +0.167; 4/0/1) | +0.127 (0 to +0.200; 4/1/0) | +0.012 (−0.017 to +0.038; 3/0/2) | +0.012 (−0.020 to +0.044; 4/0/1) |
+  | img2img 0.7 | +0.093 (0 to +0.167; 4/1/0) | +0.133 (+0.033 to +0.200; 5/0/0) | +0.010 (−0.008 to +0.027; 4/0/1) | +0.009 (−0.002 to +0.024; 4/0/1) |
+  | ip 0.3 | +0.073 (0 to +0.167; 4/1/0) | +0.113 (+0.033 to +0.200; 5/0/0) | +0.013 (0 to +0.030; 5/0/0) | +0.012 (+0.002 to +0.024; 5/0/0) |
+  | inpaint 1 scene | +0.073 (+0.033 to +0.100; 5/0/0) | +0.113 (+0.067 to +0.133; 5/0/0) | +0.010 (+0.004 to +0.014; 5/0/0) | +0.009 (−0.002 to +0.031; 4/0/1) |
+  | outpaint 1.25 | −0.013 (−0.033 to 0; 0/3/2) | +0.027 (0 to +0.067; 3/2/0) | −0.005 (−0.013 to +0.008; 1/0/4) | −0.006 (−0.020 to +0.005; 2/0/3) |
+
+  ![Final comparison on the test photos](evidence/m5-final.png)
+
+  Files: [per seed](evidence/m5-seeds.csv),
+  [summary, validation and test](evidence/m5-summary.csv),
+  [differences](evidence/m5-differences.csv), [ranks](evidence/m5-ranks.csv),
+  [costs](evidence/m5-costs.csv).
+
+- **Did the validation ranking hold on the test photos?** Mostly, at the
+  level of groups, not within them.
+
+  | Method | Validation Mau recall | rank | Test Mau recall | rank |
+  | --- | ---: | ---: | ---: | ---: |
+  | img2img 0.7 | 0.810 | 1 | 0.767 | 1 |
+  | t2i base | 0.800 | 2 | 0.760 | 2 |
+  | ip 0.3 | 0.800 | 2 | 0.747 | 3 |
+  | inpaint 1 scene | 0.730 | 4 | 0.747 | 3 |
+  | augment | 0.700 | 5 | 0.633 | 7 |
+  | oversample | 0.670 | 6 | 0.673 | 5 |
+  | outpaint 1.25 | 0.670 | 6 | 0.660 | 6 |
+  | real | 0.490 | 8 | 0.500 | 8 |
+
+  ![Validation against test](evidence/m5-val-vs-test.png)
+
+  - **What held:** the three groups. Methods that add new cats (text-to-image,
+    img2img 0.7, IP 0.3) are on top on both splits; the classical baselines and
+    outpainting are in the middle; `real` is last. The top two are in the same
+    order.
+  - **What changed, and why:**
+    - **Inpainting moved up** from 4th to a tie for 3rd: on test it is within
+      0.4 of a photo of `m2-base`, while on validation it was 1.4 photos behind.
+    - **`augment` and `oversample` swapped:** `augment` led by 0.6 of a photo
+      on validation and trails by 1.2 photos on test.
+    - Both changes are of the size the data cannot separate. Validation has 20
+      Mau photos and test has 30, and the same 5 seeds only vary training, not
+      the photos; a few hard photos (`Egyptian_Mau_131`, `_155` on validation;
+      `_215`, `_69` on test, missed by every run) decide much of the ranking.
+      Within the top group the spread between methods (0.747–0.767 on test) is
+      smaller than one photo, so the order inside it is not a result.
+  - **Test is lower than validation for the top group** (−0.040 to −0.053),
+    but not for `oversample`, `real` or outpainting (within ±0.01). The top
+    runs were each picked as the best of several on validation, so their
+    validation score is the maximum of several noisy numbers and is biased
+    upward; the baselines were not picked. But `augment` also fell (−0.067)
+    without being picked, and inpainting, which was picked, went the other way
+    (+0.017), so the noise is as large as this bias. This is
+    why the test photos are used only once, at the end.
+
+- **What each method costs.** Times are for 110 images on one RTX 4070 Ti
+  SUPER, from the manifests; `m2-base` was made on a Colab T4 (8.9 min), so I
+  recreated it locally from its manifest, outside the repository, to time it
+  on the same GPU. Failed images are counted by eye on numbered grids of every
+  image ([img2img 0.7](evidence/m5-all-m3-strength-0.7.jpg),
+  [IP 0.3](evidence/m5-all-m3-ip-0.3.jpg), and the Meeting 4 grids); the
+  recreated `m2-base` images are not bit-identical to the Colab ones (a
+  different GPU gives different floating-point results), so its count is an
+  estimate of the same recipe, not of the exact images trained on.
+
+  | Method | Generation, 110 images | Blocked | Visibly failed (by eye) | Main failure |
+  | --- | ---: | ---: | ---: | --- |
+  | oversample / augment | none | – | – | – |
+  | t2i base | 2.5 min (1.35 s/image) | 0 | about 1 in 3 | wrong coat: the bronze prompt gives brown tabbies; extreme face close-ups |
+  | img2img 0.7 | 1.8 min (0.98 s/image) | 0 | about 15% | deformed cats (a figurine, melted faces); Bengal-like blotches |
+  | ip 0.3 | 2.5 min (1.34 s/image) | 0 | about 10% | caricature faces; Bengal-like rosettes |
+  | inpaint 1 scene | 2.6 min (1.44 s/image) | 3 | about 25% | coat fills the background (16 of 110); leopard-print sofas |
+  | outpaint 1.25 | 2.6 min (1.41 s/image) | 1 | about 30% | photo becomes a framed picture |
+
+  Every pool also needs a one-time model download (about 3 GB for SD 1.5,
+  3 GB for the inpainting model, plus the IP-Adapter weights), and training
+  takes 1.5–2.5 min per run of 5 seeds on any of the three GPUs used (RTX 4060
+  Ti, T4, RTX 4070 Ti SUPER). So the compute cost is small: a few minutes per
+  pool. The real cost is the failed images, which nothing filters out — and,
+  for inpainting, a mask per photo, which here came from the dataset's
+  annotations but in a real project would have to be made.
+
+- **Answers to the five questions:**
+  1. **Does any synthetic method beat oversampling and augmentation on the test
+     photos?** Yes, four of them, on Egyptian Mau recall: text-to-image,
+     img2img 0.7, IP 0.3 and inpainting add +0.07 to +0.09 over `oversample`
+     and +0.11 to +0.13 over `augment` (2 to 4 more of the 30 photos), without
+     lowering macro-F1. IP 0.3 and inpainting are higher than `oversample` in
+     every seed or tie; text-to-image is lower in one seed. Outpainting does not
+     beat `oversample`.
+  2. **Which generation setting mattered most in Meeting 2, and why?** Variety,
+     not image quality. Guidance, steps and the scheduler changed nothing
+     measurable; the two less varied pools (one prompt, and SDXL-Turbo, which
+     repeats nearly the same image per prompt) were the only ones that lost
+     recall, although SDXL-Turbo gave the most photographic images.
+  3. **How close to the real photos should synthetic images be?** Not close.
+     Near copies (img2img 0.3) behave like `oversample`; recall rises as the
+     image moves away from the photo to new poses and scenes (strength 0.7),
+     and a strong IP-Adapter makes cats more uniform and worse. Using the photos
+     as a weak hint is as good as text alone, not better.
+  4. **Does the classifier need new cats or new backgrounds?** Mostly new cats.
+     New backgrounds on the real cats help on test about as much, but they make
+     the model call more Bengals Mau (Bengal recall 0.867, the lowest of all
+     runs); new framing (outpainting) does not help at all.
+  5. **What does each method cost?** See the table above: a few minutes of GPU
+     per pool, and 10–30% of images visibly wrong, with no automatic filter.
+
+- **Recommendation: use synthetic data, but revise how it is checked before
+  relying on it.**
+  - **Result.** Adding 55 text-to-image (or img2img 0.7) Egyptian Mau images
+    instead of repeating the 15 photos raises Mau recall on the test photos
+    from 0.673 to 0.760–0.767, about +0.09, and macro-F1 from 0.877 to about
+    0.888.
+  - **Uncertainty.** Seed by seed the gain over `oversample` ranges from −0.033
+    to +0.167 for text-to-image and from 0 to +0.167 for img2img 0.7. All
+    synthetic methods that add new cats lie within one test photo of each
+    other, so the test photos cannot say which of them is best.
+  - **Trade-off.** Macro-F1 did not drop and the other breeds were not harmed
+    on average (other-breed recall 0.904–0.910 against 0.908 for
+    `oversample`). The exception is Bengal, the breed that looks most like Mau:
+    img2img 0.7 and inpainting lower its recall (0.880 and 0.867 against
+    0.900). A pool costs a few minutes of GPU, but about one image in three to
+    one in ten is visibly wrong.
+  - **Decision.** Use text-to-image (`m2-base`): it gives the highest recall
+    of the group without the Bengal cost and needs no masks or photos, and of
+    the photo-based methods IP 0.3 is the safest for the other breeds (Mau
+    precision 0.991). Revise before relying on it: filter the failed images
+    (wrong coat, deformed cats), and confirm the gain on more test photos or
+    with several generation seeds, because 30 photos and 5 training seeds
+    cannot separate the synthetic methods from each other. Reject outpainting
+    for this task.
+  - **Limitations.** One generation seed range per pool; the test photos were
+    used once per chosen run, but the validation photos were used many times,
+    so the validation numbers of the chosen runs are optimistic; failure counts
+    are by eye; three different GPUs were used for training and generation,
+    which changes the exact numbers but not, as far as I can see, the
+    conclusions.
