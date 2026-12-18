@@ -4,6 +4,7 @@ Both functions are yours to write; `uv run synth-train --method oversample` or
 `--method augment` uses them.
 """
 
+import os
 import random
 
 from PIL import Image
@@ -25,6 +26,19 @@ AUGMENT = transforms.Compose(
         transforms.RandomApply([transforms.GaussianBlur(5, sigma=(0.1, 1.5))], p=0.2),
     ]
 )
+
+# Meeting 1 follow-up: the same steps with one change, the extra crop removed
+# (TRAIN_TRANSFORM still crops 0.75-1.0). The strong crop can cut off the head and
+# leave a patch of spotted coat, which a Bengal also has. Chosen with
+# SYNTHDATA_AUGMENT=no-crop, so the original `m1-augment` stays reproducible.
+AUGMENT_NO_CROP = transforms.Compose(
+    [
+        step
+        for step in AUGMENT.transforms
+        if not isinstance(step, transforms.RandomResizedCrop)
+    ]
+)
+AUGMENT_VARIANTS = {"default": AUGMENT, "no-crop": AUGMENT_NO_CROP}
 
 
 def oversample(
@@ -50,4 +64,7 @@ def augment(image: Image.Image) -> Image.Image:
     epoch sees a new variant. Typical choices are crops, flips, rotations, and
     colour changes from `torchvision.transforms`. Keep the cat recognisable.
     """
-    return AUGMENT(image)
+    variant = os.environ.get("SYNTHDATA_AUGMENT", "default")
+    if variant not in AUGMENT_VARIANTS:
+        raise SystemExit(f"SYNTHDATA_AUGMENT must be one of {list(AUGMENT_VARIANTS)}")
+    return AUGMENT_VARIANTS[variant](image)

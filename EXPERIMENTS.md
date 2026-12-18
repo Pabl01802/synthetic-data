@@ -155,6 +155,89 @@ effect is still a result: say so and say why.
   - **Reference for later meetings:** Egyptian Mau recall 0.673 and macro-F1 0.877
     (`oversample`). A synthetic method has to beat this, not only `real`.
 
+### Follow-up: one change to `augment()`
+
+- **The change:** remove the extra `RandomResizedCrop(256, scale 0.6–1.0)` and keep
+  everything else (rotation, colour, blur). The pipeline's own crop (0.75–1.0)
+  still runs on every photo. The variant is `AUGMENT_NO_CROP` in
+  [balance.py](src/synthdata/balance.py), chosen with `SYNTHDATA_AUGMENT=no-crop`;
+  without the variable `augment()` is unchanged, so `m1-augment` still reproduces.
+- **Why this change:** above, `augment` cost Bengal the most (Bengal recall 0.720,
+  3.0 Bengal photos called Mau per seed) and the examples showed the crop can cut
+  off the head. A zoomed-in patch of spotted coat looks like a Bengal too, so my
+  hypothesis was: without the crop, fewer Bengal photos are called Mau, and Mau
+  recall stays about the same.
+- **A control was needed.** `m1-augment` was trained on an RTX 4060 Ti, this
+  follow-up on an RTX 4070 Ti SUPER. Training the unchanged `augment()` again on
+  the new GPU (`m1-augment-local`) gives recall 0.690 instead of 0.700 and
+  macro-F1 0.877 instead of 0.882 (seeds 1 and 3 differ). So the GPU alone moves
+  the means by about 0.01, and I compare the new run with this control, not with
+  `m1-augment`.
+- **Commands:**
+
+  ```bash
+  uv run synth-train --name m1-augment-local --method augment --tag augment=default --tag gpu=same-as-no-crop
+  SYNTHDATA_AUGMENT=no-crop uv run synth-train --name m1-augment-nocrop --method augment --tag augment=no-crop
+  uv run python evidence/m1_report.py val crop
+  uv run python evidence/m1_report.py examples
+  ```
+
+- **What the change does to the images** ([sheet](evidence/m1-crop-examples.jpg):
+  first column the original, then 4 draws with the crop, then 4 without): with the
+  crop the cat is zoomed in and fills the frame, and in row 1 part of the head is
+  cut; without it the whole cat and its original framing stay, with black
+  rotation corners as before.
+- **Results on validation** (5 seeds, same GPU, 20 Mau photos):
+
+  | Seed | Mau recall: oversample | augment | no-crop | Macro-F1: oversample | augment | no-crop |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 0 | 0.650 | 0.650 | 0.650 | 0.885 | 0.879 | 0.879 |
+  | 1 | 0.600 | 0.650 | 0.600 | 0.878 | 0.866 | 0.866 |
+  | 2 | 0.650 | 0.650 | 0.650 | 0.891 | 0.865 | 0.897 |
+  | 3 | 0.750 | 0.800 | 0.750 | 0.912 | 0.886 | 0.892 |
+  | 4 | 0.700 | 0.700 | 0.650 | 0.904 | 0.892 | 0.891 |
+  | **Mean** | **0.670** | **0.690** | **0.660** | **0.894** | **0.877** | **0.885** |
+  | SD | 0.057 | 0.065 | 0.055 | 0.014 | 0.012 | 0.013 |
+
+  | Mean over seeds | oversample | augment | no-crop |
+  | --- | ---: | ---: | ---: |
+  | Mean recall of the other 7 breeds | 0.929 | 0.907 | 0.920 |
+  | Bengal recall | 0.820 | 0.720 | 0.760 |
+  | Bengal photos called Egyptian Mau | 1.2 | 3.0 | 2.4 |
+  | Egyptian Mau precision | 0.919 | 0.822 | 0.847 |
+
+  ![Validation results with and without the crop](evidence/m1-crop-val-results.png)
+
+  Files: [per seed](evidence/m1-crop-val-seeds.csv),
+  [summary](evidence/m1-crop-val-summary.csv),
+  [paired differences](evidence/m1-crop-val-differences.csv),
+  [recall per breed](evidence/m1-crop-val-breed-recall.csv),
+  [per Mau photo](evidence/m1-crop-val-mau-photos.csv).
+- **Effect of the change:**
+  - **The crop is part of the Bengal cost, but not all of it.** Without it,
+    Bengal recall rises 0.720 → 0.760 and Bengal photos called Mau fall 3.0 → 2.4;
+    the other 7 breeds gain +0.013 (up in 4 seeds, tied in 1). Still, `oversample`
+    is better on all of these (Bengal 0.820, 1.2 called Mau), so rotation, colour
+    and blur on top of repetition also move the Mau/Bengal boundary.
+  - **The crop also brought the small recall gain.** Mau recall falls by 0.03
+    (down in 3 seeds, tied in 2, never up), which is 0.6 of a photo. Most of it is
+    one photo: `Egyptian_Mau_171` (the cat behind wire) is found in 4 of 5 seeds
+    with the crop and 1 of 5 without. A zoomed view of the coat seems to help on
+    such photos, which fits the Bengal cost: the crop teaches "spotted coat =
+    Mau", which helps some Mau photos and hurts Bengal.
+  - **Macro-F1 barely moves** (+0.008: up in 2 seeds, down by 0.001 or less in 3).
+    Without the crop `augment` sits between the two others on every metric and
+    still has lower macro-F1 than `oversample` in 4 of 5 seeds.
+  - **My hypothesis was half right:** fewer Bengal photos are called Mau, but Mau
+    recall did not stay the same. All effects are under one photo per seed, of the
+    same size as the 0.01 GPU difference, so they are a direction, not a proven
+    result.
+- **What this changes:** nothing in the choices. Neither `augment` variant beats
+  `oversample` on the trade-off, so `oversample` stays the Meeting 1 reference.
+  Because this is a check of one setting and not a new selection, I did not run
+  `synth-test` on `m1-augment-nocrop` or `m1-augment-local`; the test set stays
+  for the runs chosen before.
+
 ## Meeting 2 — Text-to-image generation
 
 - **Question:** Can 55 Egyptian Mau images generated from text alone beat
@@ -1036,3 +1119,5 @@ effect is still a result: say so and say why.
     are by eye; three different GPUs were used for training and generation,
     which changes the exact numbers but not, as far as I can see, the
     conclusions.
+
+- **Technical report** (in Polish): [report/RAPORT.md](report/RAPORT.md).
